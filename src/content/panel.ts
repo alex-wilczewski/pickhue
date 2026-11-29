@@ -134,16 +134,13 @@ const TEMPLATE = `
 
         <section class="panel__section panel__section--palettes">
           <div class="panel__section-head">
-            <h2 class="panel__label">Saved Palettes</h2>
+            <h2 class="panel__label" data-ref="palette-label">Saved Palettes</h2>
             <span class="panel__section-actions" data-ref="palette-actions">
               <button type="button" class="panel__section-action panel__section-action--icon" data-ref="extract-page" aria-label="New palette from this page">${SPARKLE_ICON_HTML}</button>
               <button type="button" class="panel__section-action panel__section-action--icon" data-ref="new-palette" aria-label="New palette">${PLUS_ICON_HTML}</button>
             </span>
             <button type="button" class="panel__section-action panel__section-action--done" data-ref="move-done" hidden>Done</button>
           </div>
-          <p class="panel__move-hint" data-ref="palette-move-hint" hidden>
-            Drag to reorder &middot; <span class="panel__move-hint-key">Esc</span> or Done to finish
-          </p>
           <div class="panel__palettes-wrap" data-ref="palette-list-wrap">
             <div class="panel__palettes" data-ref="palette-list"></div>
           </div>
@@ -1366,9 +1363,6 @@ export class PanelController {
   };
 
   private setMoveMode(paletteId: string | null): void {
-    const hint = this.ref<HTMLElement>("palette-move-hint");
-    hint?.toggleAttribute("hidden", paletteId === null);
-
     if (paletteId === null) {
       document.removeEventListener("pointerdown", this.onPointerDownOutsideMoveMode, true);
       this.panelEl?.removeEventListener("pointerdown", this.onPointerDownOutsideMoveMode, true);
@@ -1969,6 +1963,14 @@ export class PanelController {
     const moveDone = this.ref<HTMLButtonElement>("move-done");
     paletteActions?.toggleAttribute("hidden", moveActive);
     moveDone?.toggleAttribute("hidden", !moveActive);
+
+    // The heading itself becomes the instruction while move mode is on, rather
+    // than a line of help appearing under it and pushing the list down. Escape
+    // is left unsaid: Done is right there, and a press outside also finishes.
+    const paletteLabel = this.ref<HTMLElement>("palette-label");
+    if (paletteLabel) {
+      paletteLabel.textContent = moveActive ? "Drag to reorder" : "Saved Palettes";
+    }
   }
 
   private createPaletteRow(palette: ColorPalette): HTMLElement {

@@ -305,7 +305,9 @@ button {
    paints these accent-green, which is exactly what this is not meant to be. */
 .panel__section-action.panel__section-action--done {
   padding: 0 8px;
-  height: 22px;
+  /* Matches the icon actions it stands in for, so entering move mode does not
+     nudge the whole list up two pixels. */
+  height: 24px;
   border-radius: 999px;
   background: var(--swatch-track);
   color: var(--text-muted);
@@ -320,21 +322,6 @@ button {
 }
 
 .panel__section-action.panel__section-action--done[hidden] {
-  display: none;
-}
-
-.panel__move-hint {
-  margin: 0 0 8px;
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--text-muted);
-}
-
-.panel__move-hint-key {
-  color: var(--text);
-}
-
-.panel__move-hint[hidden] {
   display: none;
 }
 
