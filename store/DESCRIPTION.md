@@ -1,16 +1,16 @@
 # Chrome Web Store — Detailed description (paste as-is)
 
-PickHue is an elegant, in-page color picker. Pick any pixel with a magnifying loupe, keep your recent colors, and organize them into palettes that sync across your browsers. Free, no accounts, no tracking — nothing ever leaves your machine.
+PickHue is an elegant, in-page color picker. Pick any pixel with a magnifying loupe, keep your recent colors, and organize them into palettes that sync across your browsers. No accounts, no tracking — nothing ever leaves your machine.
 
-NEW IN 3.3 — MOVE IT, MINIMIZE IT, KEEP PICKING
+VERSION 3.3 — MOVE IT, MINIMIZE IT, KEEP PICKING
 • Minimize instead of close — the panel folds down to a small PickHue bubble that stays on the page. Drag it out of the way, click it to come back to exactly what you left, or dismiss it when you are done
 • Drag the panel by its header and leave it wherever suits you; PickHue remembers the spot
-• Reorder saved palettes freely — Move keeps going until you say Done, and a gap opens to show where a palette will land
+• Reorder saved palettes at will — Move keeps going until you say Done, and a gap opens to show where a palette will land
 • Extension Settings folds away, and the palette list scrolls once there are more than four
 • Fixed — with several saved palettes the panel could outgrow the screen and put Select Color out of reach; it now stays inside the window and scrolls
 • Fixed — a color picked at the same moment a setting was saved could be lost, taking the accent back to the pick before it
 
-NEW IN 3.2 — NOTHING ASKED FOR
+VERSION 3.2 — NOTHING ASKED FOR
 • No permission warning on install — PickHue no longer requests access to the sites you visit
 • It can read a page only after you click the icon or press Alt+Shift+P, and that access ends when the tab navigates away
 • The original PickHue green is back as the default accent
@@ -18,7 +18,7 @@ NEW IN 3.2 — NOTHING ASKED FOR
 • Accurate values over images, gradients, canvases, and SVG icons — where the rendered pixel is the truth, PickHue uses it
 • A smoother loupe on pages playing audio or video, and calmer recapture while you scroll
 
-NEW IN 3.1 — PRO TOOLS
+VERSION 3.1 — POWER TOOLS
 • Color Card — tune any palette color with OKLCH sliders, browse 10-step shades & tints, stage several and add them in one tap
 • Contrast checker — WCAG ratios with AAA/AA grades against white, black, and your palette, live while you tune
 • Palette from this page — one click gathers a page's colors, grouped into backgrounds, text, and borders
