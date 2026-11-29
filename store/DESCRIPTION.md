@@ -4,9 +4,10 @@ PickHue is an elegant, in-page color picker. Pick any pixel with a magnifying lo
 
 NEW IN 3.3 — A PANEL THAT GETS OUT OF THE WAY
 • Fixed — with several saved palettes the panel could outgrow the screen and put Select Color out of reach; it now stays inside the window and scrolls
+• Fixed — a colour picked at the same moment a setting was saved could be lost, taking the accent back to the pick before it
 • Drag the panel by its header and leave it wherever suits you; PickHue remembers
 • Minimize to a small bubble that stays on the page — one click to come back to exactly what you left
-• Reorder saved palettes freely: Move keeps going until you say Done
+• Reorder saved palettes freely: Move keeps going until you say Done, and a gap opens to show where a palette will land
 • Extension Settings folds away, and the palette list scrolls once there are more than four
 
 NEW IN 3.2 — NOTHING ASKED FOR
