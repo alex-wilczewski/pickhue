@@ -2,6 +2,8 @@ import panelCss from "./panel.css?inline";
 import { CANCEL_ACTION_ICON_HTML, DELETE_BUTTON_HTML, DELETE_ICON_HTML, ELLIPSIS_ICON_HTML, EXPORT_BACKUP_ICON_HTML, EXPORT_CODE_ICON_HTML, EXPORT_FILE_ICON_HTML, EXPORT_ICON_HTML, EXPORT_LIST_ICON_HTML, IMPORT_ICON_HTML, MOVE_ICON_HTML, PLUS_ICON_HTML, REMOVE_SWATCH_ICON_HTML, RENAME_ICON_HTML, SPARKLE_ICON_HTML } from "./icons";
 import { EXPORT_TAILWIND_ICON_HTML } from "./icons";
 import { extractPagePalette } from "./extract";
+import { MinimizedBubble, BUBBLE_SIZE } from "./bubble";
+import { clampToViewport, makeDraggable, restorePoint, type Point } from "./drag";
 import { PaletteEditorView } from "./palette-editor";
 import { dismissActiveMenu, showActionMenu, showSelectMenu } from "./palette-menu";
 import { SwatchTooltipController } from "./swatch-tooltip";
@@ -24,7 +26,9 @@ import {
   getPalettes,
   getSettings,
   removeRecentColor,
+  getLayout,
   reorderPalettes,
+  saveLayout,
   saveSettings,
   StorageQuotaError,
 } from "../shared/storage";
@@ -35,6 +39,9 @@ import type { ColorFormat, ColorPalette, Settings, ThemeMode } from "../shared/t
 const HOST_ID = "pickhue-panel-host";
 const PANEL_STYLES_ID = "pickhue-panel-styles";
 const CLOSE_ANIM_MS = 180;
+const PANEL_WIDTH = 320;
+/** Enough of the panel to keep grabbable: the header is the drag handle. */
+const PANEL_HEADER_HEIGHT = 72;
 const PALETTE_PREVIEW_COUNT = 4;
 
 const FORMAT_OPTIONS = COLOR_FORMATS;
@@ -83,7 +90,7 @@ function panelCssForPage(css: string): string {
 
 const TEMPLATE = `
   <div class="panel" data-theme="dark">
-    <header class="panel__header">
+    <header class="panel__header" data-ref="header">
       <div class="panel__logo" aria-hidden="true">
         <svg class="panel__logo-mark" viewBox="0 0 14 21" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path d="M1.91237e-07 8H5C5.55228 8 6 8.44772 6 9V15C6 18.3137 3.31371 21 1.91237e-07 21V8Z" fill="white"/>
@@ -91,9 +98,9 @@ const TEMPLATE = `
           <path d="M14 8C14 11.3137 11.3137 14 8 14V9C8 8.44772 8.44772 8 9 8H14Z" fill="white"/>
         </svg>
       </div>
-      <button class="panel__close" type="button" aria-label="Close PickHue" data-ref="close">
+      <button class="panel__close" type="button" aria-label="Minimize PickHue" data-ref="close">
         <svg class="icon icon--close" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-          <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
         </svg>
       </button>
     </header>
@@ -126,11 +133,15 @@ const TEMPLATE = `
         <section class="panel__section panel__section--palettes">
           <div class="panel__section-head">
             <h2 class="panel__label">Saved Palettes</h2>
-            <span class="panel__section-actions">
+            <span class="panel__section-actions" data-ref="palette-actions">
               <button type="button" class="panel__section-action panel__section-action--icon" data-ref="extract-page" aria-label="New palette from this page">${SPARKLE_ICON_HTML}</button>
               <button type="button" class="panel__section-action panel__section-action--icon" data-ref="new-palette" aria-label="New palette">${PLUS_ICON_HTML}</button>
             </span>
+            <button type="button" class="panel__section-action panel__section-action--done" data-ref="move-done" hidden>Done</button>
           </div>
+          <p class="panel__move-hint" data-ref="palette-move-hint" hidden>
+            Drag palettes to reorder. Done when you are finished.
+          </p>
           <div class="panel__palettes-wrap" data-ref="palette-list-wrap">
             <div class="panel__palettes" data-ref="palette-list"></div>
           </div>
@@ -277,6 +288,13 @@ export class PanelController {
   private selectionMode = false;
   private selectedPaletteId: string | null = null;
   private moveModePaletteId: string | null = null;
+  /** Where the user dragged the panel to, or null while it sits in its corner. */
+  private panelPoint: Point | null = null;
+  private bubble: MinimizedBubble | null = null;
+  private bubblePoint: Point | null = null;
+  private minimized = false;
+  private layoutLoaded = false;
+  private releaseHeaderDrag: (() => void) | null = null;
   private paletteDragIndex = -1;
   private paletteInsertSlot = -1;
   private paletteDropHandled = false;
@@ -452,6 +470,7 @@ export class PanelController {
     return (
       this.host !== null &&
       this.closeTimer === 0 &&
+      !this.minimized &&
       this.host.style.display !== "none"
     );
   }
@@ -468,6 +487,9 @@ export class PanelController {
     if (this.closeTimer) {
       window.clearTimeout(this.closeTimer);
       this.closeTimer = 0;
+    }
+    if (this.minimized) {
+      this.restoreFromBubble();
     }
     await this.refreshData();
 
@@ -538,8 +560,12 @@ export class PanelController {
     if (!this.host || this.closeTimer) {
       return;
     }
+    this.bubble?.hide();
+    this.minimized = false;
     this.detachEscapeListener();
     this.detachHostResizeObserver();
+    this.releaseHeaderDrag?.();
+    this.releaseHeaderDrag = null;
     this.setSelectionMode(false);
     this.panelEl?.classList.remove("is-open");
     const host = this.host;
@@ -557,6 +583,87 @@ export class PanelController {
     }, CLOSE_ANIM_MS);
   }
 
+  /**
+   * Step aside without going away: the panel is kept mounted but hidden, and a
+   * draggable bubble takes its place. Keeping it mounted is what makes coming
+   * back instant and lossless — the open editor, the scroll position and any
+   * selection are all still there.
+   */
+  minimize(): void {
+    if (this.hostContext === "extension-page" || !this.host || this.minimized) {
+      return;
+    }
+
+    const rect = this.host.getBoundingClientRect();
+    const at = this.bubblePoint ?? {
+      left: Math.round(rect.right - BUBBLE_SIZE),
+      top: Math.round(rect.top),
+    };
+
+    this.minimized = true;
+    this.detachEscapeListener();
+    this.panelEl?.classList.remove("is-open");
+    this.host.style.display = "none";
+
+    this.bubble ??= new MinimizedBubble({
+      onOpen: () => void this.show(),
+      onClose: () => this.closeFromBubble(),
+      onMoved: (point) => {
+        this.bubblePoint = point;
+        void saveLayout({ bubble: point });
+      },
+    });
+    this.bubble.show(
+      clampToViewport(at, BUBBLE_SIZE, BUBBLE_SIZE, 6),
+      this.bubbleTheme()
+    );
+  }
+
+  private restoreFromBubble(): void {
+    const bubblePoint = this.bubble?.point ?? null;
+    this.bubble?.hide();
+    this.minimized = false;
+    if (!this.host) {
+      return;
+    }
+    // Come back where the bubble was, so the panel does not jump across the
+    // screen from wherever it was minimized.
+    if (bubblePoint) {
+      this.panelPoint = clampToViewport(
+        { left: bubblePoint.left + BUBBLE_SIZE - PANEL_WIDTH, top: bubblePoint.top },
+        PANEL_WIDTH,
+        this.panelHeightForClamp()
+      );
+      void saveLayout({ panel: this.panelPoint });
+    }
+    this.host.style.display = "block";
+    this.applyPanelPoint();
+  }
+
+  private closeFromBubble(): void {
+    this.bubble?.hide();
+    this.minimized = false;
+    this.hide();
+  }
+
+  /** The bubble wears the panel's current theme and accent. */
+  private bubbleTheme(): {
+    bg: string;
+    ink: string;
+    accent: string;
+    closeBg: string;
+  } {
+    const styles = this.panelEl ? getComputedStyle(this.panelEl) : null;
+    const read = (name: string, fallback: string): string =>
+      styles?.getPropertyValue(name).trim() || fallback;
+    return {
+      bg: read("--bg", "#313131"),
+      ink: read("--text", "#ffffff"),
+      accent: read("--accent", "#83c839"),
+      closeBg: read("--close-bg", "#464646"),
+    };
+  }
+
   hideImmediate(): void {
     if (this.hostContext === "extension-page") {
       this.detachEscapeListener();
@@ -571,6 +678,14 @@ export class PanelController {
   }
 
   private async refreshData(): Promise<void> {
+    // Where the panel was last left, read once per page. Dragging updates the
+    // in-memory copy, so this only has to run before the first mount.
+    if (!this.layoutLoaded && this.hostContext !== "extension-page") {
+      this.layoutLoaded = true;
+      const layout = await getLayout();
+      this.panelPoint ??= layout.panel;
+      this.bubblePoint ??= layout.bubble;
+    }
     this.settings = await getSettings();
     this.palettes = await getPalettes();
     this.hadRecentColors = this.settings.recentColors.length > 0;
@@ -588,6 +703,53 @@ export class PanelController {
       this.showView("home");
     }
     this.scheduleHostSize();
+  }
+
+  private bindHeaderDrag(): void {
+    const header = this.ref<HTMLElement>("header");
+    if (!this.host || !header) {
+      return;
+    }
+    this.releaseHeaderDrag?.();
+    this.releaseHeaderDrag = makeDraggable({
+      target: this.host,
+      handle: header,
+      onStart: () => {
+        this.panelEl?.classList.add("is-dragging");
+        this.swatchTooltip?.hide();
+      },
+      onEnd: (point) => {
+        this.panelEl?.classList.remove("is-dragging");
+        this.panelPoint = point;
+        void saveLayout({ panel: point });
+      },
+    });
+  }
+
+  /**
+   * Put the host where the user left it. Everything is re-clamped against the
+   * window it is opening into: a position from a wide screen, or from before a
+   * resize, must not drop the panel off the side.
+   */
+  private applyPanelPoint(): void {
+    if (!this.host || this.hostContext === "extension-page") {
+      return;
+    }
+    const point = restorePoint(this.panelPoint, PANEL_WIDTH, this.panelHeightForClamp());
+    if (!point) {
+      return;
+    }
+    this.panelPoint = point;
+    this.host.style.left = `${point.left}px`;
+    this.host.style.top = `${point.top}px`;
+    this.host.style.right = "auto";
+  }
+
+  private panelHeightForClamp(): number {
+    const measured = this.panelEl?.getBoundingClientRect().height ?? 0;
+    // Before the first paint there is nothing to measure; the header alone is
+    // enough to keep grabbable, which is all the clamp has to guarantee.
+    return measured > 0 ? measured : PANEL_HEADER_HEIGHT;
   }
 
   private attachHostResizeObserver(): void {
@@ -686,6 +848,8 @@ export class PanelController {
     this.ensureSwatchTooltip();
     this.initEditor();
     this.bindEvents();
+    this.bindHeaderDrag();
+    this.applyPanelPoint();
     this.attachHostResizeObserver();
   }
 
@@ -798,7 +962,9 @@ export class PanelController {
         void this.editor?.handleBack();
         return;
       }
-      this.hide();
+      // Minimize rather than close: the bubble keeps PickHue a click away, and
+      // Escape (or the toolbar icon) is still the way to dismiss it outright.
+      this.minimize();
     });
 
     const newPaletteBtn = this.ref<HTMLButtonElement>("new-palette");
@@ -833,6 +999,10 @@ export class PanelController {
       );
     }
     this.syncShortcutRow();
+
+    this.ref<HTMLButtonElement>("move-done")?.addEventListener("click", () => {
+      this.setMoveMode(null);
+    });
 
     const extractBtn = this.ref<HTMLButtonElement>("extract-page");
     extractBtn?.addEventListener("click", () => {
@@ -1042,13 +1212,15 @@ export class PanelController {
       const row = (event.target as HTMLElement).closest<HTMLElement>(
         ".panel__palette-row"
       );
-      if (!row || row.dataset.paletteId !== this.moveModePaletteId) {
+      // Move mode is a mode, not a single-use action: every row is draggable
+      // while it is on, so a reorder can be several moves in a row.
+      const paletteId = row?.dataset.paletteId ?? "";
+      const index = this.palettes.findIndex((palette) => palette.id === paletteId);
+      if (!row || index < 0) {
         event.preventDefault();
         return;
       }
-      this.paletteDragIndex = this.palettes.findIndex(
-        (palette) => palette.id === this.moveModePaletteId
-      );
+      this.paletteDragIndex = index;
       event.dataTransfer?.setData("text/plain", String(this.paletteDragIndex));
       if (event.dataTransfer) {
         event.dataTransfer.effectAllowed = "move";
@@ -1085,10 +1257,11 @@ export class PanelController {
       clearRowIndicator();
       this.paletteDragIndex = -1;
       this.paletteInsertSlot = -1;
-      if (!this.paletteDropHandled) {
-        this.setMoveMode(null);
-      }
+      // A drag that ends nowhere used to leave move mode, which made sense
+      // when the mode was one move long. Now it is a mode: letting go over
+      // nothing cancels that move and nothing else.
       this.paletteDropHandled = false;
+      this.syncPaletteListState();
     });
 
     list.addEventListener("dragover", (event) => {
@@ -1151,7 +1324,8 @@ export class PanelController {
   ): Promise<void> {
     try {
       this.palettes = await reorderPalettes(fromIndex, toIndex);
-      this.moveModePaletteId = null;
+      // Stay in move mode. Dropping one palette used to end it, so putting
+      // three in order meant three trips through the ⋯ menu.
       this.paletteDragIndex = -1;
       this.renderPalettes();
     } catch (error) {
@@ -1160,6 +1334,8 @@ export class PanelController {
   }
 
   private setMoveMode(paletteId: string | null): void {
+    const hint = this.ref<HTMLElement>("palette-move-hint");
+    hint?.toggleAttribute("hidden", paletteId === null);
     if (paletteId && this.selectionMode) {
       this.selectionMode = false;
       this.selectedRecents.clear();
@@ -1261,10 +1437,13 @@ export class PanelController {
       `;
       return;
     }
-    close.setAttribute("aria-label", "Close PickHue");
+    // Home view: this button minimizes, so it wears a minimize glyph. The
+    // template carries the same mark — this runs on every view change and
+    // would otherwise put the old close X back.
+    close.setAttribute("aria-label", "Minimize PickHue");
     close.innerHTML = `
       <svg class="icon icon--close" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-        <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <path d="M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
       </svg>
     `;
   }
@@ -1698,12 +1877,8 @@ export class PanelController {
         "is-selected",
         pickActive && paletteId === this.selectedPaletteId
       );
-      row.classList.toggle(
-        "is-moving",
-        moveActive && paletteId === this.moveModePaletteId
-      );
-      row.draggable =
-        moveActive && paletteId === this.moveModePaletteId;
+      row.classList.toggle("is-moving", moveActive);
+      row.draggable = moveActive;
       const main = row.querySelector<HTMLButtonElement>(".panel__palette-main");
       if (main) {
         main.disabled = awaitingSelection || moveActive;
@@ -1720,6 +1895,13 @@ export class PanelController {
       newPaletteBtn.disabled = awaitingSelection;
       newPaletteBtn.classList.toggle("is-awaiting", awaitingSelection);
     }
+
+    // A mode you can leave only by guessing at Escape is a trap, so the
+    // section's actions become a Done button for as long as it is on.
+    const paletteActions = this.ref<HTMLElement>("palette-actions");
+    const moveDone = this.ref<HTMLButtonElement>("move-done");
+    paletteActions?.toggleAttribute("hidden", moveActive);
+    moveDone?.toggleAttribute("hidden", !moveActive);
   }
 
   private createPaletteRow(palette: ColorPalette): HTMLElement {

@@ -182,6 +182,29 @@ button {
   background: var(--header-bg);
   border-bottom: 1px solid var(--divider);
   flex-shrink: 0;
+  /* The header is the panel's title bar: grab it to move the whole thing.
+     touch-action keeps the browser from claiming the gesture as a scroll
+     before the pointer handler ever sees it. */
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.panel__header button {
+  cursor: pointer;
+}
+
+.panel.is-dragging {
+  /* No easing mid-drag — a transition on the panel would make it lag the
+     pointer. The lift is the usual "picked up" cue. */
+  transition: none;
+  box-shadow:
+    0 26px 60px rgba(0, 0, 0, 0.5),
+    0 4px 12px rgba(0, 0, 0, 0.32);
+}
+
+.panel.is-dragging .panel__header {
+  cursor: grabbing;
 }
 
 .panel__logo {
@@ -271,6 +294,38 @@ button {
   margin-bottom: 8px;
 }
 
+/* The Done that replaces the section's icon actions while move mode is on.
+   Text rather than a glyph: it is an exit, and an exit should say so. */
+.panel__section-action--done {
+  padding: 0 12px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.panel__section-action--done:hover {
+  background: var(--accent-hover);
+}
+
+.panel__section-action--done[hidden] {
+  display: none;
+}
+
+.panel__move-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.panel__move-hint[hidden] {
+  display: none;
+}
+
 .panel__section-head .panel__label {
   margin: 0;
 }
@@ -300,6 +355,12 @@ button {
 
 .panel__section-action--icon:hover:not(:disabled) {
   background: var(--divider);
+}
+
+/* display: flex below beats the user agent's [hidden] rule, so move mode's
+   swap of these actions for a Done button needs this to actually hide them. */
+.panel__section-actions[hidden] {
+  display: none;
 }
 
 .panel__section-actions {

@@ -354,3 +354,61 @@ export async function replaceAllPalettes(
     palettes: palettes.slice(0, PALETTE_LIMITS.maxPalettes),
   });
 }
+
+/* ---------------------------------------------------------------------------
+ * Where the user put the panel.
+ *
+ * chrome.storage.local, not sync: a position is a fact about one screen. Synced
+ * to a laptop from a desktop it would place the panel somewhere that may not
+ * exist there, and the clamp on restore would have to undo it on every open.
+ * It also keeps a value that changes on every drag out of the synced quota.
+ * ------------------------------------------------------------------------- */
+
+const LAYOUT_KEY = "pickhue_layout";
+
+export interface LayoutPoint {
+  left: number;
+  top: number;
+}
+
+export interface PanelLayout {
+  panel: LayoutPoint | null;
+  bubble: LayoutPoint | null;
+}
+
+const EMPTY_LAYOUT: PanelLayout = { panel: null, bubble: null };
+
+function normalizePoint(value: unknown): LayoutPoint | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+  const { left, top } = value as Partial<LayoutPoint>;
+  if (!Number.isFinite(left) || !Number.isFinite(top)) {
+    return null;
+  }
+  return { left: Math.round(left as number), top: Math.round(top as number) };
+}
+
+export async function getLayout(): Promise<PanelLayout> {
+  try {
+    const result = await chrome.storage.local.get(LAYOUT_KEY);
+    const stored = result[LAYOUT_KEY] as Partial<PanelLayout> | undefined;
+    return {
+      panel: normalizePoint(stored?.panel),
+      bubble: normalizePoint(stored?.bubble),
+    };
+  } catch {
+    // A missing layout is not worth failing an open over.
+    return { ...EMPTY_LAYOUT };
+  }
+}
+
+export async function saveLayout(patch: Partial<PanelLayout>): Promise<void> {
+  try {
+    const current = await getLayout();
+    const next: PanelLayout = { ...current, ...patch };
+    await chrome.storage.local.set({ [LAYOUT_KEY]: next });
+  } catch {
+    /* position is a convenience; never surface a failure to save one */
+  }
+}
