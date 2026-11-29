@@ -2,6 +2,14 @@
 
 All notable changes to PickHue are documented here.
 
+## [3.3.1] — 2026-11-28
+
+Polish on the 3.3.0 panel work, all of it from first use.
+
+- **Move mode is quieter and easier to leave** — the Done button is a plain chip rather than an accent call-to-action, the hint says how to get out instead of restating what the rings show, and the mode now ends when you press anywhere outside the palette list
+- **Thinner selection ring** — the pulsing outline on palette rows was 2px against 1px borders everywhere else; it now matches
+- **Palette names sit straight** — a line box carries the font's descent whether a name has one or not, which left titles a touch low in their rows. Measured and corrected; the colour swatches beside them line up with the ⋯ button again
+
 ## [3.3.0] — 2026-11-28
 
 **The panel behaves like a window.** Move it where you want it, fold it down to a bubble when it is in the way, and — the reason this one is worth updating for — stop losing the Select Color button behind a long list of palettes.

@@ -1,8 +1,8 @@
-# PickHue — Chrome Web Store submission guide (v3.3.0)
+# PickHue — Chrome Web Store submission guide (v3.3.1)
 
-Use this checklist when uploading **PickHue 3.3.0** to the [Developer Dashboard](https://chrome.google.com/webstore/devconsole).
+Use this checklist when uploading **PickHue 3.3.1** to the [Developer Dashboard](https://chrome.google.com/webstore/devconsole).
 
-> **Status:** 3.3.0 is a fix release: with four or more saved palettes the panel could outgrow the screen and put Select Color out of reach. Permissions are unchanged from 3.2.0, so there is no re-consent and no new review surface. 3.2.0 *removed* a permission: `host_permissions: ["<all_urls>"]` is gone. Dropping a permission never triggers a re-consent prompt, so existing users auto-update silently and simply stop seeing the site-access warning on the extension's card.
+> **Status:** 3.3.1 is 3.3.0 plus a round of polish on the new panel behaviour; 3.3.0 was tagged but is superseded, so upload this one. 3.3.0 was a fix release: with four or more saved palettes the panel could outgrow the screen and put Select Color out of reach. Permissions are unchanged from 3.2.0, so there is no re-consent and no new review surface. 3.2.0 *removed* a permission: `host_permissions: ["<all_urls>"]` is gone. Dropping a permission never triggers a re-consent prompt, so existing users auto-update silently and simply stop seeing the site-access warning on the extension's card.
 
 ## Before you upload
 
@@ -12,7 +12,7 @@ the one to upload — no local build needed. To make an identical one by hand:
 
 ```bash
 npm install
-npm run package          # build + permission gate + pickhue-3.3.0.zip
+npm run package          # build + permission gate + pickhue-3.3.1.zip
 npm test                 # the suite CI runs
 ```
 
@@ -134,8 +134,8 @@ For 3.2.0:
 
 ## Submit (update existing listing)
 
-1. Dashboard → your **PickHue** item → **Package** → upload `pickhue-3.3.0.zip`
-2. Confirm the draft package shows version **3.3.0**
+1. Dashboard → your **PickHue** item → **Package** → upload `pickhue-3.3.1.zip`
+2. Confirm the draft package shows version **3.3.1**
 3. **Privacy practices** → the host permission justification is gone; confirm the remaining three read as in `store/PERMISSIONS.md`
 4. On the permissions review screen, confirm the set reads storage / activeTab / scripting with **no host permissions** and no `tabs`
 5. **Store listing → Detailed description** — paste `store/DESCRIPTION.md`
@@ -144,6 +144,6 @@ For 3.2.0:
 
 ## After approval
 
-- Confirm Web Store users receive 3.3.0, and that the extension's card still lists no site access
+- Confirm Web Store users receive 3.3.1, and that the extension's card still lists no site access
 - The what's-new tab does **not** fire on a 3.1 → 3.2 update (it only opens when crossing a major version), so https://pickhue.site/whats-new is reached from the site and the listing rather than automatically
 - Verify https://pickhue.site/whats-new and /goodbye are live before the rollout reaches users
