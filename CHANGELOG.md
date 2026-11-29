@@ -2,6 +2,17 @@
 
 All notable changes to PickHue are documented here.
 
+## [3.3.0] — 2026-11-28
+
+**The panel behaves like a window.** Move it where you want it, fold it down to a bubble when it is in the way, and — the reason this one is worth updating for — stop losing the Select Color button behind a long list of palettes.
+
+- **Fixed: Select Color could be unreachable** — with four or more saved palettes the panel grew past the bottom of the screen and nothing scrolled, so on a laptop-sized window the button was simply gone. The panel now never exceeds the window height: the header and the button stay put while the sections between them scroll. Reported by a user, and worth a release on its own
+- **Drag it anywhere** — the header is a title bar now. Grab it and put the panel wherever it is not in your way; PickHue remembers the spot on that screen, and keeps it on screen if you resize the window
+- **Minimize instead of close** — the header button folds the panel down to a small PickHue bubble that stays on the page, draggable, one click from opening again exactly as you left it — same view, same scroll, same selection. Hover it for a dismiss, or press `Esc` to close outright
+- **Move mode stays open** — picking **Move** from a palette's ⋯ menu used to allow one drag before dropping you out. Now every palette is draggable until you press **Done**, so putting a list in order is one trip instead of five
+- **Palettes scroll sooner** — the saved-palette list gets its own scroller past four, with a peek at the next row, so a big collection no longer pushes everything below it off the panel
+- **Extension Settings folds away** — open the first time, and after that wherever you last left it. The state follows your Chrome profile like your theme does
+
 ## [3.2.0] — 2026-11-21
 
 **The green is back.** The brand default returns to the original PickHue green, and near-neutral picks now actually take over the UI instead of snapping to a fallback.
