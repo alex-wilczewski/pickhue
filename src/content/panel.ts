@@ -1237,6 +1237,9 @@ export class PanelController {
         event.dataTransfer.effectAllowed = "move";
       }
       row.classList.add("is-dragging");
+      // Every row pulsing while one is in the air is noise competing with the
+      // only thing worth watching. The list goes quiet until the drop.
+      list.classList.add("is-reordering");
     });
 
     // Insertion-slot reorder: an accent bar marks the gap the row will land in
@@ -1250,6 +1253,11 @@ export class PanelController {
         item.classList.remove("is-insert-above", "is-insert-below");
       }
     };
+    /**
+     * Marks the gap the row will land in — and opens it. The bar alone left
+     * people guessing, so the row at the insertion point takes a margin and
+     * the space it is about to occupy is actually there to see.
+     */
     const showRowIndicator = (slot: number): void => {
       clearRowIndicator();
       const rows = rowsOf();
@@ -1260,11 +1268,58 @@ export class PanelController {
       }
     };
 
+    /**
+     * Which gap the pointer is nearest, from the row midpoints alone.
+     *
+     * The old version asked what was under the pointer and gave up when that
+     * was not a row — so the six pixels between rows, the padding, and
+     * anywhere above the first row did nothing, and the top slot was only
+     * reachable from the top half of the first row. Now every height maps to
+     * a slot: above the first midpoint is slot 0, below the last is the end.
+     */
+    const slotForY = (clientY: number): number => {
+      const rows = rowsOf();
+      for (let i = 0; i < rows.length; i += 1) {
+        const rect = rows[i]!.getBoundingClientRect();
+        if (clientY < rect.top + rect.height / 2) {
+          return i;
+        }
+      }
+      return rows.length;
+    };
+
+    /**
+     * Drag near the top or bottom edge of a scrolling list and it follows.
+     * Past four palettes the list has its own scroller, and without this the
+     * rows outside it simply cannot be reached while dragging.
+     */
+    const edgeScroll = (clientY: number): void => {
+      const wrap = this.ref<HTMLElement>("palette-list-wrap");
+      if (!wrap?.classList.contains("is-scrollable")) {
+        return;
+      }
+      const rect = list.getBoundingClientRect();
+      const zone = 24;
+      const above = clientY - rect.top;
+      const below = rect.bottom - clientY;
+      let delta = 0;
+      if (above < zone) {
+        delta = -Math.ceil((zone - Math.max(above, 0)) / 3);
+      } else if (below < zone) {
+        delta = Math.ceil((zone - Math.max(below, 0)) / 3);
+      }
+      if (delta !== 0) {
+        list.scrollTop += delta;
+        this.syncPaletteListOverflow();
+      }
+    };
+
     list.addEventListener("dragend", (event) => {
       const row = (event.target as HTMLElement).closest<HTMLElement>(
         ".panel__palette-row"
       );
       row?.classList.remove("is-dragging");
+      list.classList.remove("is-reordering");
       clearRowIndicator();
       this.paletteDragIndex = -1;
       this.paletteInsertSlot = -1;
@@ -1279,20 +1334,16 @@ export class PanelController {
       if (!this.moveModePaletteId || this.paletteDragIndex < 0) {
         return;
       }
-      const row = (event.target as HTMLElement).closest<HTMLElement>(
-        ".panel__palette-row"
-      );
-      if (!row) {
-        return;
-      }
+      // No target check: anywhere over the list is a valid place to be, and
+      // preventDefault on all of it is what makes the drop land there.
       event.preventDefault();
       if (event.dataTransfer) {
         event.dataTransfer.dropEffect = "move";
       }
-      const rect = row.getBoundingClientRect();
-      const above = event.clientY < rect.top + rect.height / 2;
-      const slot = rowsOf().indexOf(row) + (above ? 0 : 1);
+      edgeScroll(event.clientY);
+      const slot = slotForY(event.clientY);
       if (slot === this.paletteDragIndex || slot === this.paletteDragIndex + 1) {
+        // Back where it started: no indicator, and a drop here is a no-op.
         this.paletteInsertSlot = -1;
         clearRowIndicator();
         return;
@@ -1315,6 +1366,7 @@ export class PanelController {
         return;
       }
       event.preventDefault();
+      list.classList.remove("is-reordering");
       clearRowIndicator();
       const slot = this.paletteInsertSlot;
       this.paletteInsertSlot = -1;

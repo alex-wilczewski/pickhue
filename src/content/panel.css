@@ -884,6 +884,41 @@ button {
   cursor: grab;
 }
 
+/*
+ * While a row is being dragged the rest stop advertising themselves: the rings
+ * go out, the pulse stops, and what is left moving is the row in your hand and
+ * the gap opening where it will land. They come back the moment it is dropped.
+ */
+.panel__palettes.is-reordering .panel__palette-row {
+  animation: none;
+  box-shadow: none;
+  cursor: grabbing;
+  transition:
+    transform 0.16s cubic-bezier(0.22, 0.61, 0.36, 1),
+    box-shadow 0.16s ease,
+    opacity 0.16s ease;
+}
+
+/*
+ * The gap. Real space rather than a transform: margin moves the rows below it
+ * as a matter of layout, which nothing else in the drag can quietly undo, and
+ * the list growing by the height of the gap is itself the signal that room is
+ * being made.
+ */
+.panel__palettes.is-reordering .panel__palette-row.is-insert-above {
+  margin-top: 11px;
+}
+
+.panel__palettes.is-reordering .panel__palette-row.is-insert-below {
+  margin-bottom: 11px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel__palettes.is-reordering .panel__palette-row {
+    transition: none;
+  }
+}
+
 .panel__palettes--move-mode .panel__palette-row.is-moving.is-dragging {
   opacity: 0.35;
   cursor: grabbing;
@@ -898,9 +933,10 @@ button {
 .panel__palette-row.is-insert-below::after {
   content: "";
   position: absolute;
-  left: 6px;
-  right: 6px;
-  height: 2px;
+  left: 2px;
+  right: 2px;
+  height: 3px;
+  border-radius: 999px;
   border-radius: 2px;
   background: var(--accent);
   z-index: 2;
@@ -914,6 +950,15 @@ button {
 
 .panel__palette-row.is-insert-below::after {
   bottom: calc(var(--palette-row-gap, 6px) / -2 - 1px);
+}
+
+/* Centred in the opened gap rather than tight against the row. */
+.panel__palettes.is-reordering .panel__palette-row.is-insert-above::before {
+  top: -8px;
+}
+
+.panel__palettes.is-reordering .panel__palette-row.is-insert-below::after {
+  bottom: -8px;
 }
 
 @keyframes pickhue-insert-in-x {
