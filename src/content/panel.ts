@@ -142,7 +142,7 @@ const TEMPLATE = `
             <button type="button" class="panel__section-action panel__section-action--done" data-ref="move-done" hidden>Done</button>
           </div>
           <p class="panel__move-hint" data-ref="palette-move-hint" hidden>
-            Drag palettes to reorder. Done when you are finished.
+            Drag to reorder &middot; <span class="panel__move-hint-key">Esc</span> or Done to finish
           </p>
           <div class="panel__palettes-wrap" data-ref="palette-list-wrap">
             <div class="panel__palettes" data-ref="palette-list"></div>
@@ -569,6 +569,7 @@ export class PanelController {
     }
     this.bubble?.hide();
     this.minimized = false;
+    this.setMoveMode(null);
     this.detachEscapeListener();
     this.detachHostResizeObserver();
     this.releaseHeaderDrag?.();
@@ -1346,9 +1347,37 @@ export class PanelController {
     }
   }
 
+  /**
+   * Ends move mode when the next pointer press lands anywhere but the palette
+   * list. Being stuck in a mode until you find its button is the complaint
+   * this answers — dragging is done when you go and do something else.
+   */
+  private readonly onPointerDownOutsideMoveMode = (event: Event): void => {
+    if (!this.moveModePaletteId) {
+      return;
+    }
+    const path = event.composedPath();
+    const wrap = this.ref<HTMLElement>("palette-list-wrap");
+    const done = this.ref<HTMLElement>("move-done");
+    if ((wrap && path.includes(wrap)) || (done && path.includes(done))) {
+      return;
+    }
+    this.setMoveMode(null);
+  };
+
   private setMoveMode(paletteId: string | null): void {
     const hint = this.ref<HTMLElement>("palette-move-hint");
     hint?.toggleAttribute("hidden", paletteId === null);
+
+    if (paletteId === null) {
+      document.removeEventListener("pointerdown", this.onPointerDownOutsideMoveMode, true);
+      this.panelEl?.removeEventListener("pointerdown", this.onPointerDownOutsideMoveMode, true);
+    } else if (this.moveModePaletteId === null) {
+      // Both: the panel lives in a shadow root, so a press inside it never
+      // reaches the document listener as something this can read.
+      document.addEventListener("pointerdown", this.onPointerDownOutsideMoveMode, true);
+      this.panelEl?.addEventListener("pointerdown", this.onPointerDownOutsideMoveMode, true);
+    }
     if (paletteId && this.selectionMode) {
       this.selectionMode = false;
       this.selectedRecents.clear();

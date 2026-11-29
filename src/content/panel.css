@@ -294,24 +294,32 @@ button {
   margin-bottom: 8px;
 }
 
-/* The Done that replaces the section's icon actions while move mode is on.
-   Text rather than a glyph: it is an exit, and an exit should say so. */
-.panel__section-action--done {
-  padding: 0 12px;
-  height: 24px;
+/*
+ * The Done that replaces the section's icon actions while move mode is on.
+ *
+ * Quiet on purpose. As an accent pill it read as the thing to do next, when
+ * the thing to do next is drag a palette — this is just the way out, and the
+ * mode also ends on Escape or on a click anywhere outside the list.
+ */
+/* Doubled class: .panel__section-action is declared further down the file and
+   paints these accent-green, which is exactly what this is not meant to be. */
+.panel__section-action.panel__section-action--done {
+  padding: 0 8px;
+  height: 22px;
   border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--swatch-track);
+  color: var(--text-muted);
   font-size: 12px;
   font-weight: 500;
   line-height: 1;
 }
 
-.panel__section-action--done:hover {
-  background: var(--accent-hover);
+.panel__section-action.panel__section-action--done:hover {
+  background: var(--close-bg);
+  color: var(--text);
 }
 
-.panel__section-action--done[hidden] {
+.panel__section-action.panel__section-action--done[hidden] {
   display: none;
 }
 
@@ -320,6 +328,10 @@ button {
   font-size: 12px;
   line-height: 1.35;
   color: var(--text-muted);
+}
+
+.panel__move-hint-key {
+  color: var(--text);
 }
 
 .panel__move-hint[hidden] {
@@ -851,33 +863,35 @@ button {
 .panel__palettes--pick-mode:not(.panel__palettes--palette-chosen) .panel__palette-row {
   position: relative;
   z-index: 0;
-  /* Inset ring stays inside the row so overflow:auto on the list can't clip it. */
-  box-shadow: inset 0 0 0 2px var(--accent);
+  /* Inset ring stays inside the row so overflow:auto on the list can't clip it.
+     1.5px rather than 2: everything else outlined in this panel is drawn at
+     1px, and the heavier ring read as a different kind of object. */
+  box-shadow: inset 0 0 0 1.5px var(--accent);
   animation: palette-row-pick-pulse 1.5s ease-in-out infinite;
 }
 
 .panel__palettes--pick-mode.panel__palettes--palette-chosen .panel__palette-row.is-selected {
   position: relative;
   z-index: 1;
-  box-shadow: inset 0 0 0 2px var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
   animation: palette-row-pick-pulse 1.5s ease-in-out infinite;
 }
 
 @keyframes palette-row-pick-pulse {
   0%,
   100% {
-    box-shadow: inset 0 0 0 2px var(--accent);
+    box-shadow: inset 0 0 0 1.5px var(--accent);
   }
 
   50% {
-    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 28%, transparent);
   }
 }
 
 .panel__palettes--move-mode .panel__palette-row.is-moving {
   position: relative;
   z-index: 1;
-  box-shadow: inset 0 0 0 2px var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
   animation: palette-row-pick-pulse 1.5s ease-in-out infinite;
   cursor: grab;
 }
@@ -930,7 +944,6 @@ button {
   padding: 0 0 0 6px;
   line-height: 1;
   text-align: left;
-  transform: translateY(1px);
 }
 
 .panel__palette-name {
@@ -939,6 +952,17 @@ button {
   font-size: 13px;
   font-weight: 500;
   line-height: 1.2;
+  /*
+   * Centring a line box is not centring the text in it: the box carries the
+   * font's descent whether the name has a descender or not, which leaves the
+   * cap band — what the eye reads as the text — sitting low. Measured against
+   * this row at 13px: 1.14px low, so it comes back up by that.
+   *
+   * On the name alone, not on .panel__palette-main: that nudge used to move
+   * the colour strip with it, putting the swatches a pixel below the ⋯ button
+   * beside them.
+   */
+  transform: translateY(-1.14px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
