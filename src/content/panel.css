@@ -326,6 +326,54 @@ button {
   display: none;
 }
 
+/* Disclosure for a whole section. The heading stays a heading — the button
+   wraps it — so the outline and screen reader order are unchanged. */
+.panel__section-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  background: none;
+  border: none;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.panel__section-toggle .panel__label {
+  margin: 0;
+}
+
+.panel__section-chevron {
+  color: var(--text-muted);
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.panel__section-toggle:hover .panel__section-chevron {
+  color: var(--text);
+}
+
+.panel__section-toggle.is-collapsed .panel__section-chevron {
+  transform: rotate(-90deg);
+}
+
+.panel__section-body[hidden] {
+  display: none;
+}
+
+.panel__section-body {
+  margin-top: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel__section-chevron {
+    transition: none;
+  }
+}
+
 .panel__section-head .panel__label {
   margin: 0;
 }
@@ -675,8 +723,10 @@ button {
   --palette-row-gap: 6px;
   --palette-peek: 16px;
   --palette-fade-h: 40px;
+  /* Four rows plus a peek at the fifth, which is what says "scroll me".
+     Keep in step with PALETTE_ROWS_BEFORE_SCROLL in panel.ts. */
   --palette-viewport-h: calc(
-    5 * var(--palette-row-h) + 4 * var(--palette-row-gap) + var(--palette-peek)
+    4 * var(--palette-row-h) + 3 * var(--palette-row-gap) + var(--palette-peek)
   );
   position: relative;
   flex-shrink: 0;

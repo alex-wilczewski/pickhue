@@ -12,6 +12,8 @@ export interface Settings {
   themeMode: ThemeMode;
   colorFormat: ColorFormat;
   recentColors: string[];
+  /** Whether the Extension Settings section is expanded. Open on first run. */
+  settingsOpen: boolean;
 }
 
 export interface ColorPalette {
@@ -53,4 +55,6 @@ export const DEFAULT_SETTINGS: Settings = {
   themeMode: "system",
   colorFormat: "hex",
   recentColors: [],
+  // Open the first time, so the theme and format controls are found at all.
+  settingsOpen: true,
 };

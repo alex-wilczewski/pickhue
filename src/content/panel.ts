@@ -34,12 +34,14 @@ import {
 } from "../shared/storage";
 import { chromeTintTokens, deriveAccentTokens } from "../shared/accent";
 import { resolveTheme } from "../shared/theme";
-import type { ColorFormat, ColorPalette, Settings, ThemeMode } from "../shared/types";
+import { DEFAULT_SETTINGS, type ColorFormat, type ColorPalette, type Settings, type ThemeMode } from "../shared/types";
 
 const HOST_ID = "pickhue-panel-host";
 const PANEL_STYLES_ID = "pickhue-panel-styles";
 const CLOSE_ANIM_MS = 180;
 const PANEL_WIDTH = 320;
+/** Saved palettes shown before the list becomes its own scroller. */
+const PALETTE_ROWS_BEFORE_SCROLL = 4;
 /** Enough of the panel to keep grabbable: the header is the drag handle. */
 const PANEL_HEADER_HEIGHT = 72;
 const PALETTE_PREVIEW_COUNT = 4;
@@ -148,8 +150,14 @@ const TEMPLATE = `
         </section>
 
         <section class="panel__section panel__section--settings">
-          <h2 class="panel__label">Extension Settings</h2>
+          <button type="button" class="panel__section-toggle" data-ref="settings-toggle" aria-expanded="true" aria-controls="pickhue-settings-body">
+            <h2 class="panel__label">Extension Settings</h2>
+            <svg class="panel__section-chevron" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            </svg>
+          </button>
 
+          <div class="panel__section-body" id="pickhue-settings-body" data-ref="settings-body">
           <div class="panel__setting">
             <span class="panel__setting-label">Theme</span>
             <div class="theme-switcher" role="radiogroup" aria-label="Theme" data-ref="theme-switcher">
@@ -198,6 +206,7 @@ const TEMPLATE = `
                 </svg>
               </button>
             </div>
+          </div>
           </div>
         </section>
       </div>
@@ -277,11 +286,9 @@ export class PanelController {
   private closeTimer = 0;
   private toastTimer = 0;
   private toastAction: (() => void) | null = null;
-  private settings: Settings = {
-    themeMode: "system",
-    colorFormat: "hex",
-    recentColors: [],
-  };
+  // Placeholder until refreshData() loads the real thing; DEFAULT_SETTINGS is
+  // the one definition of what a fresh install looks like.
+  private settings: Settings = { ...DEFAULT_SETTINGS };
   private palettes: ColorPalette[] = [];
   private hadRecentColors = false;
   private view: PanelView = "home";
@@ -1004,6 +1011,10 @@ export class PanelController {
       this.setMoveMode(null);
     });
 
+    this.ref<HTMLButtonElement>("settings-toggle")?.addEventListener("click", () => {
+      void this.toggleSettingsSection();
+    });
+
     const extractBtn = this.ref<HTMLButtonElement>("extract-page");
     extractBtn?.addEventListener("click", () => {
       this.showExtractDialog();
@@ -1177,7 +1188,9 @@ export class PanelController {
       return;
     }
 
-    const shouldScroll = this.palettes.length > 5;
+    // Three rows is where the panel starts crowding out everything below it;
+            // past that the list gets its own scroller and a fixed height.
+    const shouldScroll = this.palettes.length > PALETTE_ROWS_BEFORE_SCROLL;
     wrap.classList.toggle("is-scrollable", shouldScroll);
     if (shouldScroll) {
       wrap.tabIndex = 0;
@@ -1704,6 +1717,31 @@ export class PanelController {
     const formatValue = this.ref<HTMLElement>("format-select-value");
     if (formatValue) {
       formatValue.textContent = formatLabel(this.settings.colorFormat);
+    }
+
+    this.applySettingsCollapse();
+  }
+
+  private applySettingsCollapse(): void {
+    const toggle = this.ref<HTMLButtonElement>("settings-toggle");
+    const body = this.ref<HTMLElement>("settings-body");
+    const open = this.settings.settingsOpen;
+    toggle?.setAttribute("aria-expanded", open ? "true" : "false");
+    toggle?.classList.toggle("is-collapsed", !open);
+    body?.toggleAttribute("hidden", !open);
+  }
+
+  private async toggleSettingsSection(): Promise<void> {
+    const open = !this.settings.settingsOpen;
+    // Paint first, save after: the section should not wait on storage, and a
+    // failed write is not worth blocking a disclosure triangle over.
+    this.settings = { ...this.settings, settingsOpen: open };
+    this.applySettingsCollapse();
+    this.scheduleHostSize();
+    try {
+      await saveSettings({ settingsOpen: open });
+    } catch (error) {
+      this.handleStorageError(error);
     }
   }
 

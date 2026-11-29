@@ -115,6 +115,9 @@ export async function getSettings(): Promise<Settings> {
     themeMode: normalizeThemeMode(stored),
     colorFormat: normalizeColorFormat(stored),
     recentColors: normalizeRecentColors(stored?.recentColors),
+    // Anything that is not an explicit false means open, which also covers
+    // every settings object written before this field existed.
+    settingsOpen: (stored as Partial<Settings> | undefined)?.settingsOpen !== false,
   };
 }
 
