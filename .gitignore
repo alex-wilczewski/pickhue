@@ -5,3 +5,6 @@ pickhue-*.zip
 .DS_Store
 figma-extension-design.png
 .claude/
+
+# Local MCP wiring: absolute machine paths, not shareable
+.mcp.json

@@ -36,9 +36,9 @@ const SWATCHES = [
  * off the bottom of the canvas.
  */
 const GHOSTS = [
-  { dx: -74, dy: -40, opacity: 0.3, blur: 5 },
-  { dx: -150, dy: -80, opacity: 0.17, blur: 10 },
-  { dx: -232, dy: -122, opacity: 0.08, blur: 17 },
+  { dx: -86, dy: -24, opacity: 0.3, blur: 6 },
+  { dx: -176, dy: -48, opacity: 0.16, blur: 12 },
+  { dx: -270, dy: -72, opacity: 0.07, blur: 19 },
 ];
 
 function stubChrome(swatches) {
@@ -89,19 +89,33 @@ function stubChrome(swatches) {
   };
 }
 
-/** Neutral ground: a quiet light grey with a breath of the accent behind the panel. */
+/**
+ * The ground the other listing screenshots use: near-black, with one soft
+ * blur of colour low and left — where the caption goes — so the panel on the
+ * right reads against clean dark. Green rather than the old coral, since that
+ * is what 3.3 wears.
+ */
 function background() {
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="${W * SCALE}" height="${H * SCALE}">
       <defs>
-        <radialGradient id="glow" cx="52%" cy="40%" r="58%">
-          <stop offset="0%" stop-color="#87d624" stop-opacity="0.14"/>
-          <stop offset="55%" stop-color="#87d624" stop-opacity="0.05"/>
+        <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#232323"/>
+          <stop offset="100%" stop-color="#121212"/>
+        </linearGradient>
+        <radialGradient id="blob" cx="34%" cy="46%" r="42%">
+          <stop offset="0%" stop-color="#87d624" stop-opacity="0.5"/>
+          <stop offset="45%" stop-color="#5f9d00" stop-opacity="0.22"/>
           <stop offset="100%" stop-color="#87d624" stop-opacity="0"/>
         </radialGradient>
+        <radialGradient id="blob2" cx="18%" cy="26%" r="26%">
+          <stop offset="0%" stop-color="#d6f5e3" stop-opacity="0.16"/>
+          <stop offset="100%" stop-color="#d6f5e3" stop-opacity="0"/>
+        </radialGradient>
       </defs>
-      <rect width="100%" height="100%" fill="#f4f4f3"/>
-      <rect width="100%" height="100%" fill="url(#glow)"/>
+      <rect width="100%" height="100%" fill="url(#ground)"/>
+      <rect width="100%" height="100%" fill="url(#blob)"/>
+      <rect width="100%" height="100%" fill="url(#blob2)"/>
     </svg>`;
   return Buffer.from(svg);
 }
@@ -172,8 +186,8 @@ console.log(`Panel captured: ${meta.width}x${meta.height} (${panelW}x${panelH} c
  */
 const furthest = GHOSTS[GHOSTS.length - 1];
 const REST = {
-  x: Math.min(W - panelW - 40, Math.max(-furthest.dx + 16, W - panelW - 110)),
-  y: Math.max(-furthest.dy + 12, Math.round((H - panelH) / 2)),
+  x: W - panelW - 24,
+  y: Math.max(-furthest.dy + 10, 44),
 };
 if (REST.y + panelH > H) {
   REST.y = Math.max(0, H - panelH);
