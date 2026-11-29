@@ -2,6 +2,16 @@
 
 All notable changes to PickHue are documented here.
 
+## [3.3.2] — 2026-11-29
+
+A bug worth updating for, and the palette reordering made usable.
+
+- **Fixed: a pick could be lost, taking the accent with it** — saving a setting and saving a colour at the same moment could each write back a copy of the other's work, and when the colour lost, the pick vanished and the whole panel's accent snapped back to the previous one. Reported as "the accent changed when I collapsed the settings, and I can't reproduce it" — the timing is what made it look random. Settings writes now happen one at a time, each one working from what the one before it left
+- **Reordering shows where a palette will land** — the row you are dragging opens a real gap at the insertion point instead of hinting at it with a hairline, and the rest of the list stops pulsing while a row is in the air
+- **The top of the list is reachable** — dropping a palette into first place needed the pointer inside the top half of the first row; now anywhere above it will do, including the space above the list
+- **Dragging scrolls a long list** — past four palettes the list scrolls, and rows outside the view could not be reached mid-drag at all
+- **Move mode reads better** — the Saved Palettes heading becomes "Drag to reorder" for as long as the mode is on, so the instruction replaces the title rather than crowding in under it
+
 ## [3.3.1] — 2026-11-28
 
 Polish on the 3.3.0 panel work, all of it from first use.
