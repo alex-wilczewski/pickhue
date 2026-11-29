@@ -620,8 +620,11 @@ export class PanelController {
       return;
     }
 
-    // scrollHeight reflects full content even when the host is too short.
-    const height = Math.ceil(this.panelEl.scrollHeight);
+    // The rendered height, not scrollHeight: the panel is capped at the window
+    // height and scrolls its own body past that, so scrollHeight would size the
+    // host to the full content and leave an invisible tail hanging past the
+    // bottom of the screen, swallowing clicks on the page underneath.
+    const height = Math.ceil(this.panelEl.getBoundingClientRect().height);
     if (height <= 0) {
       return;
     }
