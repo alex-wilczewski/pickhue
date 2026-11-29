@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getLayout, getSettings, saveLayout } from "./storage";
+import { addRecentColor, getLayout, getSettings, saveLayout, saveSettings } from "./storage";
 
 /**
  * Storage is where old installs meet new code. Everyone upgrading already has
@@ -12,15 +12,25 @@ import { getLayout, getSettings, saveLayout } from "./storage";
 const sync = new Map<string, unknown>();
 const local = new Map<string, unknown>();
 
+/**
+ * Snapshots at call time, the way chrome.storage does, and only then resolves.
+ * Reading at resolve time instead would quietly hide every lost-update race,
+ * which is the thing these tests exist to catch.
+ */
 function asRecord(keys: string | string[] | null, store: Map<string, unknown>) {
   const list = typeof keys === "string" ? [keys] : (keys ?? [...store.keys()]);
   const out: Record<string, unknown> = {};
   for (const key of list) {
     if (store.has(key)) {
-      out[key] = store.get(key);
+      out[key] = structuredClone(store.get(key));
     }
   }
   return out;
+}
+
+/** Hands back a snapshot after a tick, like a real round trip to storage. */
+function delivered<T>(value: T, ms = 2): Promise<T> {
+  return new Promise((resolve) => setTimeout(() => resolve(value), ms));
 }
 
 beforeEach(() => {
@@ -30,7 +40,7 @@ beforeEach(() => {
     runtime: { lastError: undefined },
     storage: {
       sync: {
-        get: (keys: string | string[]) => Promise.resolve(asRecord(keys, sync)),
+        get: (keys: string | string[]) => delivered(asRecord(keys, sync)),
         set: (items: Record<string, unknown>, cb?: () => void) => {
           for (const [k, v] of Object.entries(items)) sync.set(k, v);
           cb?.();
@@ -109,5 +119,67 @@ describe("panel layout", () => {
       local.set("pickhue_layout", { panel: junk, bubble: junk });
       expect((await getLayout()).panel, JSON.stringify(junk)).toBeNull();
     }
+  });
+});
+
+/**
+ * Reported from use: collapsing Extension Settings sometimes changed the
+ * panel's accent colour, and could not be reproduced on demand.
+ *
+ * The accent follows the newest recent colour, and every settings write is a
+ * read-modify-write of one storage key — so a write that overlapped a pick
+ * could put back a copy of the recents from before it, dropping the colour and
+ * reverting the accent with it. The timing is what made it look random.
+ */
+describe("concurrent settings writes", () => {
+  beforeEach(() => {
+    sync.set("pickhue_settings", {
+      themeMode: "dark",
+      colorFormat: "hex",
+      recentColors: ["#111111"],
+      settingsOpen: true,
+    });
+  });
+
+  it("keeps a pick made while the settings section is toggled", async () => {
+    await Promise.all([
+      addRecentColor("#87D624"),
+      saveSettings({ settingsOpen: false }),
+    ]);
+
+    const after = await getSettings();
+    expect(after.recentColors[0]).toBe("#87D624");
+    expect(after.settingsOpen).toBe(false);
+  });
+
+  it("keeps the toggle when the pick lands first", async () => {
+    const toggling = saveSettings({ settingsOpen: false });
+    const picking = addRecentColor("#2EA043");
+    await Promise.all([picking, toggling]);
+
+    const after = await getSettings();
+    expect(after.settingsOpen).toBe(false);
+    expect(after.recentColors).toContain("#2EA043");
+  });
+
+  it("loses none of a burst of picks", async () => {
+    const colors = ["#111111", "#222222", "#333333", "#444444", "#555555"];
+    await Promise.all(colors.map((hex) => addRecentColor(hex)));
+    const after = await getSettings();
+    for (const hex of colors) {
+      expect(after.recentColors, hex).toContain(hex);
+    }
+  });
+
+  it("applies each change to the state the one before it left", async () => {
+    await Promise.all([
+      saveSettings({ themeMode: "light" }),
+      saveSettings({ colorFormat: "oklch" }),
+      addRecentColor("#D633B0"),
+    ]);
+    const after = await getSettings();
+    expect(after.themeMode).toBe("light");
+    expect(after.colorFormat).toBe("oklch");
+    expect(after.recentColors[0]).toBe("#D633B0");
   });
 });

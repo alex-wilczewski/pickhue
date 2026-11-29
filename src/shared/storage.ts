@@ -121,23 +121,64 @@ export async function getSettings(): Promise<Settings> {
   };
 }
 
+/*
+ * Every settings write is a read-modify-write of one storage key, because
+ * chrome.storage.sync.set replaces a key's whole value. Two of them in flight
+ * at once and the slower one writes back a copy it read before the faster one
+ * landed, silently undoing it.
+ *
+ * That is not theoretical: picking a colour and collapsing the settings
+ * section at the same moment lost one of the two, and when the loser was the
+ * pick, the whole panel's accent — which follows the newest recent colour —
+ * jumped back to the previous one. Hard to reproduce on purpose, easy to hit
+ * by accident.
+ *
+ * So the read and the write happen together, one at a time, per context. This
+ * cannot order writes coming from two different tabs; chrome.storage has no
+ * transaction to borrow for that. It does fix every case where one panel is
+ * doing two things at once, which is the one users meet.
+ */
+let settingsQueue: Promise<unknown> = Promise.resolve();
+
+function queueSettingsUpdate(
+  update: (current: Settings) => Partial<Settings>
+): Promise<Settings> {
+  const run = settingsQueue.then(
+    async () => {
+      const current = await getSettings();
+      const next = { ...current, ...update(current) };
+      await syncSet(SETTINGS_KEY, next);
+      return next;
+    },
+    async () => {
+      // A failed write must not wedge the queue for everything after it.
+      const current = await getSettings();
+      const next = { ...current, ...update(current) };
+      await syncSet(SETTINGS_KEY, next);
+      return next;
+    }
+  );
+  settingsQueue = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
 export async function saveSettings(
   partial: Partial<Settings>
 ): Promise<Settings> {
-  const current = await getSettings();
-  const next = { ...current, ...partial };
-  await syncSet(SETTINGS_KEY, next);
-  return next;
+  return queueSettingsUpdate(() => partial);
 }
 
 export async function addRecentColor(hex: string): Promise<Settings> {
-  const settings = await getSettings();
   const normalized = hex.toUpperCase();
-  const recentColors = [
-    normalized,
-    ...settings.recentColors.filter((color) => color !== normalized),
-  ].slice(0, 24);
-  return saveSettings({ recentColors });
+  return queueSettingsUpdate((current) => ({
+    recentColors: [
+      normalized,
+      ...current.recentColors.filter((color) => color !== normalized),
+    ].slice(0, 24),
+  }));
 }
 
 export async function promoteRecentColor(hex: string): Promise<Settings> {
@@ -145,16 +186,15 @@ export async function promoteRecentColor(hex: string): Promise<Settings> {
 }
 
 export async function removeRecentColor(hex: string): Promise<Settings> {
-  const settings = await getSettings();
   let normalized: string;
   try {
     normalized = normalizeHex(hex);
   } catch {
-    return settings;
+    return getSettings();
   }
-  return saveSettings({
-    recentColors: settings.recentColors.filter((color) => color !== normalized),
-  });
+  return queueSettingsUpdate((current) => ({
+    recentColors: current.recentColors.filter((color) => color !== normalized),
+  }));
 }
 
 export async function getPalettesStore(): Promise<PalettesStore> {
