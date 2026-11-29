@@ -2,13 +2,13 @@
 
 PickHue is an elegant, in-page color picker. Pick any pixel with a magnifying loupe, keep your recent colors, and organize them into palettes that sync across your browsers. Free, no accounts, no tracking — nothing ever leaves your machine.
 
-NEW IN 3.3 — A PANEL THAT GETS OUT OF THE WAY
-• Fixed — with several saved palettes the panel could outgrow the screen and put Select Color out of reach; it now stays inside the window and scrolls
-• Fixed — a colour picked at the same moment a setting was saved could be lost, taking the accent back to the pick before it
-• Drag the panel by its header and leave it wherever suits you; PickHue remembers
-• Minimize to a small bubble that stays on the page — one click to come back to exactly what you left
-• Reorder saved palettes freely: Move keeps going until you say Done, and a gap opens to show where a palette will land
+NEW IN 3.3 — MOVE IT, MINIMIZE IT, KEEP PICKING
+• Minimize instead of close — the panel folds down to a small PickHue bubble that stays on the page. Drag it out of the way, click it to come back to exactly what you left, or dismiss it when you are done
+• Drag the panel by its header and leave it wherever suits you; PickHue remembers the spot
+• Reorder saved palettes freely — Move keeps going until you say Done, and a gap opens to show where a palette will land
 • Extension Settings folds away, and the palette list scrolls once there are more than four
+• Fixed — with several saved palettes the panel could outgrow the screen and put Select Color out of reach; it now stays inside the window and scrolls
+• Fixed — a color picked at the same moment a setting was saved could be lost, taking the accent back to the pick before it
 
 NEW IN 3.2 — NOTHING ASKED FOR
 • No permission warning on install — PickHue no longer requests access to the sites you visit
